@@ -8,6 +8,8 @@ import flixel.FlxSprite;
 import flixel.addons.transition.FlxTransitionableState;
 import flixel.input.keyboard.FlxKey;
 import flixel.text.FlxText;
+import flixel.tweens.FlxEase;
+import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 
@@ -21,7 +23,10 @@ class TitleState extends MusicBeatState
 	public static var firstStart:Bool = true;
 	public static var inSubState:Bool = false;
 
-	var titleText:FlxText;
+	var logoBl:FlxSprite;
+	var engineBadge:FlxText;
+	var gfDance:FlxSprite;
+	var danceLeft:Bool = false;
 	var pressText:FlxText;
 	var transitioning:Bool = false;
 
@@ -60,23 +65,36 @@ class TitleState extends MusicBeatState
 
 		super.create();
 
+Conductor.bpm = 102;
 		if (FlxG.sound.music == null || !FlxG.sound.music.playing)
 		{
 			FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
 			FlxG.sound.music.fadeIn(1.5, 0, 0.7);
 		}
 
-		var bg:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xFF141824);
-		add(bg);
+		gfDance = new FlxSprite(FlxG.width * 0.4, FlxG.height * 0.07);
+		gfDance.frames = Paths.getSparrowAtlas('gfDanceTitle');
+		gfDance.animation.addByIndices('danceLeft', 'gfDance', [30, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "", 24, false);
+		gfDance.animation.addByIndices('danceRight', 'gfDance', [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], "", 24, false);
+		gfDance.antialiasing = ClientPrefs.globalAntialiasing;
+		add(gfDance);
 
-		titleText = new FlxText(0, 180, FlxG.width, "FRIDAY NIGHT FUNKIN'\nCUSTOM ENGINE", 56);
-		titleText.setFormat(Paths.font("vcr.ttf"), 56, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		titleText.borderSize = 3;
-		add(titleText);
+		logoBl = new FlxSprite(-150, -100);
+		logoBl.frames = Paths.getSparrowAtlas('logoBumpin');
+		logoBl.antialiasing = ClientPrefs.globalAntialiasing;
+		logoBl.animation.addByPrefix('bump', 'logo bumpin', 24, false);
+		logoBl.animation.play('bump');
+		logoBl.updateHitbox();
+		add(logoBl);
 
-		pressText = new FlxText(0, 520, FlxG.width, "PRESS ENTER TO BEGIN", 32);
-		pressText.setFormat(Paths.font("vcr.ttf"), 32, 0xFF3CFDFD, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		pressText.borderSize = 2;
+		engineBadge = new FlxText(40, 465, 580, "F- ENGINE", 64);
+		engineBadge.setFormat(Paths.font("vcr.ttf"), 64, 0xFFFF33CC, CENTER, FlxTextBorderStyle.OUTLINE, 0xFF110022);
+		engineBadge.borderSize = 5;
+		add(engineBadge);
+
+		pressText = new FlxText(0, 610, FlxG.width, "PRESS ENTER TO BEGIN", 36);
+		pressText.setFormat(Paths.font("vcr.ttf"), 36, 0xFF3CFDFD, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		pressText.borderSize = 3;
 		add(pressText);
 
 		firstStart = false;
@@ -84,20 +102,49 @@ class TitleState extends MusicBeatState
 
 	override function update(elapsed:Float):Void
 	{
+		if (FlxG.sound.music != null)
+			Conductor.songPosition = FlxG.sound.music.time;
+
 		super.update(elapsed);
 
-		if (!transitioning && (controls.ACCEPT || FlxG.mouse.justPressed))
+		if (!transitioning)
 		{
-			transitioning = true;
-			FlxG.camera.flash(FlxColor.WHITE, 0.6);
-			FlxG.sound.play(Paths.sound('confirmMenu'), 0.7);
+			pressText.alpha = 0.65 + Math.sin(FlxG.game.ticks / 250.0) * 0.35;
 
-			new FlxTimer().start(0.8, function(tmr:FlxTimer)
+			if (controls.ACCEPT || FlxG.mouse.justPressed)
 			{
-				FlxTransitionableState.skipNextTransIn = true;
-				FlxTransitionableState.skipNextTransOut = true;
-				MusicBeatState.switchState(new MainMenuState());
-			});
+				transitioning = true;
+				pressText.color = FlxColor.WHITE;
+				pressText.alpha = 1;
+				FlxG.camera.flash(FlxColor.WHITE, 0.7);
+				FlxG.sound.play(Paths.sound('confirmMenu'), 0.7);
+
+				new FlxTimer().start(0.9, function(tmr:FlxTimer)
+				{
+					FlxTransitionableState.skipNextTransIn = true;
+					FlxTransitionableState.skipNextTransOut = true;
+					MusicBeatState.switchState(new MainMenuState());
+				});
+			}
 		}
+	}
+
+	override function beatHit():Void
+	{
+		super.beatHit();
+
+		if (logoBl != null)
+			logoBl.animation.play('bump', true);
+
+		if (engineBadge != null)
+		{
+			engineBadge.scale.set(1.08, 1.08);
+			FlxTween.cancelTweensOf(engineBadge);
+			FlxTween.tween(engineBadge, {"scale.x": 1.0, "scale.y": 1.0}, 0.25, {ease: FlxEase.quadOut});
+		}
+
+		danceLeft = !danceLeft;
+		if (gfDance != null)
+			gfDance.animation.play(danceLeft ? 'danceLeft' : 'danceRight');
 	}
 }
